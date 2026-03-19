@@ -1,3 +1,4 @@
+import { useState } from 'react';
 import type { HassEntity } from 'home-assistant-js-websocket';
 import { Lightbulb } from 'lucide-react';
 import { EntityCard } from '@/components/shared/EntityCard';
@@ -11,9 +12,17 @@ interface LightCardProps {
 export function LightCard({ entity }: LightCardProps) {
   const callService = useHAStore((s) => s.callService);
   const isOn = entity.state === 'on';
-  const brightness = entity.attributes.brightness
+
+  const committedBrightness = entity.attributes.brightness
     ? Math.round((entity.attributes.brightness / 255) * 100)
     : 0;
+
+  // Local state drives the slider visually while dragging so it feels
+  // instant. callService is only fired once on pointerUp (finger lift).
+  const [localBrightness, setLocalBrightness] = useState(committedBrightness);
+  const [dragging, setDragging] = useState(false);
+
+  const displayBrightness = dragging ? localBrightness : committedBrightness;
 
   const toggle = () => {
     const service = isOn ? 'turn_off' : 'turn_on';
@@ -48,14 +57,21 @@ export function LightCard({ entity }: LightCardProps) {
       {isOn && (
         <div className="mt-3">
           <label className="mb-1 block text-xs text-muted-foreground">
-            Brightness: {brightness}%
+            Brightness: {displayBrightness}%
           </label>
           <input
             type="range"
             min={0}
             max={100}
-            value={brightness}
-            onChange={(e) => setBrightness(Number(e.target.value))}
+            value={displayBrightness}
+            onChange={(e) => {
+              setDragging(true);
+              setLocalBrightness(Number(e.target.value));
+            }}
+            onPointerUp={(e) => {
+              setDragging(false);
+              setBrightness(Number((e.target as HTMLInputElement).value));
+            }}
             className="w-full accent-yellow-400"
           />
         </div>
