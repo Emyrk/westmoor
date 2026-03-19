@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useState, useEffect, useRef } from 'react';
 import type { HassEntity } from 'home-assistant-js-websocket';
 import { Lightbulb } from 'lucide-react';
 import { EntityCard } from '@/components/shared/EntityCard';
@@ -17,12 +17,19 @@ export function LightCard({ entity }: LightCardProps) {
     ? Math.round((entity.attributes.brightness / 255) * 100)
     : 0;
 
-  // Local state drives the slider visually while dragging so it feels
-  // instant. callService is only fired once on pointerUp (finger lift).
+  // localBrightness is the single source of truth for the slider.
+  // isDragging is a ref (not state) so toggling it never causes a re-render,
+  // which prevents the snap-back race condition between pointer events and
+  // Zustand store updates flowing in as entity prop changes.
   const [localBrightness, setLocalBrightness] = useState(committedBrightness);
-  const [dragging, setDragging] = useState(false);
+  const isDragging = useRef(false);
 
-  const displayBrightness = dragging ? localBrightness : committedBrightness;
+  // Sync from store when not dragging (picks up external HA changes).
+  useEffect(() => {
+    if (!isDragging.current) {
+      setLocalBrightness(committedBrightness);
+    }
+  }, [committedBrightness]);
 
   const toggle = () => {
     const service = isOn ? 'turn_off' : 'turn_on';
@@ -57,19 +64,19 @@ export function LightCard({ entity }: LightCardProps) {
       {isOn && (
         <div className="mt-3">
           <label className="mb-1 block text-xs text-muted-foreground">
-            Brightness: {displayBrightness}%
+            Brightness: {localBrightness}%
           </label>
           <input
             type="range"
             min={0}
             max={100}
-            value={displayBrightness}
+            value={localBrightness}
             onChange={(e) => {
-              setDragging(true);
+              isDragging.current = true;
               setLocalBrightness(Number(e.target.value));
             }}
             onPointerUp={(e) => {
-              setDragging(false);
+              isDragging.current = false;
               setBrightness(Number((e.target as HTMLInputElement).value));
             }}
             className="w-full accent-yellow-400"
