@@ -2,15 +2,21 @@ import { useEffect } from 'react';
 import { Dashboard } from '@/components/layout/Dashboard';
 import { useHAStore } from '@/lib/ha-store';
 import { connectHA } from '@/lib/ha-client';
+import { isDemoMode, startDemoMode } from '@/lib/demo-mode';
 
 function App() {
   const connected = useHAStore((s) => s.connected);
+  const demo = isDemoMode();
 
   useEffect(() => {
-    connectHA().catch((err) => {
-      console.error('Failed to connect to Home Assistant:', err);
-    });
-  }, []);
+    if (demo) {
+      startDemoMode();
+    } else {
+      connectHA().catch((err) => {
+        console.error('Failed to connect to Home Assistant:', err);
+      });
+    }
+  }, [demo]);
 
   return (
     <div className="relative min-h-screen bg-background text-foreground">
@@ -21,7 +27,7 @@ function App() {
             connected ? 'bg-green-500' : 'bg-red-500'
           }`}
         />
-        {connected ? 'Connected' : 'Disconnected'}
+        {demo ? 'Demo' : connected ? 'Connected' : 'Disconnected'}
       </div>
       <Dashboard />
     </div>
